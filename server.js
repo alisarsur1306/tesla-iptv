@@ -11,6 +11,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleProxy, handleXtreamApi, handleStream, handleExportM3u, handleDiag, handleHealth, handleUnavailable, handleResolve, handleLearn, isManaged, getRequiredKey, isKeyValid, primeSavedStreams } from './proxy/hlsProxy.mjs';
+import { handleYouTube, handleServicesConfig } from './proxy/youtube.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -175,6 +176,14 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === '/api/unavailable') {
     void handleUnavailable(req, res);
+    return;
+  }
+  if (url.pathname === '/api/services') {
+    handleServicesConfig(req, res);
+    return;
+  }
+  if (url.pathname === '/api/yt/search' || url.pathname === '/api/yt/popular') {
+    void handleYouTube(req, res);
     return;
   }
   if (url.pathname === '/api/diag') {

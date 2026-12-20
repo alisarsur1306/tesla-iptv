@@ -4,6 +4,7 @@ import { clearStoredCreds, loadStoredCreds } from '@/lib/credentials';
 import ChannelBrowser from '@/components/ChannelBrowser';
 import PlayerOverlay from '@/components/PlayerOverlay';
 import KeyPrompt from '@/components/KeyPrompt';
+import ServicesScreen from '@/components/ServicesScreen';
 import { configUrl, setAccessKey, hasCachedManagedSession, rememberManagedSession, type XtreamCreds, type XtreamLiveStream } from '@/lib/xtream';
 import { Loader2 } from 'lucide-react';
 import { requestJson, HttpError, RequestTimeout } from '@/lib/request';
@@ -29,6 +30,7 @@ export default function App() {
   // player follows the same order (and the same search/category filter).
   const [playlist, setPlaylist] = useState<XtreamLiveStream[]>([]);
   const [keyPromptOpen, setKeyPromptOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const [recentIds, setRecentIds] = useState(readRecentChannels);
   const [startupError, setStartupError] = useState<'timeout' | 'failed' | 'needsKey' | null>(null);
@@ -108,7 +110,7 @@ export default function App() {
       )}
 
       {view === 'login' && (
-        <LoginScreen key={retryToken} onConnected={setCreds} onNeedKey={requestKey} retryToken={retryToken} />
+        <LoginScreen key={retryToken} onConnected={setCreds} onNeedKey={requestKey} retryToken={retryToken} onOpenServices={() => setServicesOpen(true)} />
       )}
 
       {(view === 'browse' || view === 'play') && creds && (
@@ -121,6 +123,7 @@ export default function App() {
             }}
             onLogout={handleLogout}
             onNeedKey={requestKey}
+            onOpenServices={() => setServicesOpen(true)}
             retryToken={retryToken}
             recentIds={recentIds}
           />
@@ -135,6 +138,8 @@ export default function App() {
           )}
         </>
       )}
+
+      {servicesOpen && <ServicesScreen onBack={() => setServicesOpen(false)} onNeedKey={requestKey} />}
 
       {keyPromptOpen && (
         <KeyPrompt onSave={handleKeySave} onCancel={() => setKeyPromptOpen(false)} />

@@ -8,6 +8,7 @@ import { loadStoredCreds, storeCreds } from '@/lib/credentials';
 import { requestJson, HttpError } from '@/lib/request';
 import { useLocale } from '@/lib/locale';
 import { appStrings } from '@/lib/appStrings';
+import { servicesStrings } from '@/lib/servicesStrings';
 import LanguageSelect from '@/components/LanguageSelect';
 import { Clapperboard, Loader2 } from 'lucide-react';
 
@@ -15,9 +16,11 @@ interface LoginScreenProps {
   onConnected: (creds: XtreamCreds) => void;
   onNeedKey: () => void;
   retryToken: number;
+  /** YouTube & co. work without a TV account. */
+  onOpenServices?: () => void;
 }
 
-export default function LoginScreen({ onConnected, onNeedKey, retryToken }: LoginScreenProps) {
+export default function LoginScreen({ onConnected, onNeedKey, retryToken, onOpenServices }: LoginScreenProps) {
   const { locale } = useLocale();
   const copy = appStrings[locale];
   const [stored] = useState(loadStoredCreds);
@@ -138,6 +141,12 @@ export default function LoginScreen({ onConnected, onNeedKey, retryToken }: Logi
             {busy ? <Loader2 className="mr-3 h-7 w-7 animate-spin" /> : null}
             {busy ? copy.connecting : copy.connect}
           </Button>
+          {onOpenServices && (
+            <Button onClick={onOpenServices} variant="outline"
+              className="h-16 w-full border-zinc-700 bg-transparent text-xl text-zinc-200 hover:bg-zinc-800 hover:text-white">
+              <Clapperboard className="me-2 size-6" /> {servicesStrings[locale].watchHere}: YouTube, Twitch…
+            </Button>
+          )}
         </CardContent>
       </Card>
     </div>

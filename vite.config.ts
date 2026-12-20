@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 import { inspectAttr } from 'kimi-plugin-inspect-react'
 import { handleProxy, handleXtreamApi, handleStream, handleExportM3u, handleDiag, handleHealth, isManaged, getRequiredKey, isKeyValid } from './proxy/hlsProxy.mjs'
+import { handleYouTube, handleServicesConfig } from './proxy/youtube.mjs'
 
 // Same-origin /api/proxy middleware so the browser never hits the IPTV
 // server directly (the upstream HLS endpoints send no CORS headers).
@@ -30,6 +31,14 @@ function hlsProxyPlugin(): Plugin {
         }
         if (req.url?.startsWith('/api/export.m3u')) {
           void handleExportM3u(req, res)
+          return
+        }
+        if (req.url?.split('?')[0] === '/api/services') {
+          handleServicesConfig(req, res)
+          return
+        }
+        if (req.url?.startsWith('/api/yt/')) {
+          void handleYouTube(req, res)
           return
         }
         if (req.url?.startsWith('/api/diag')) {

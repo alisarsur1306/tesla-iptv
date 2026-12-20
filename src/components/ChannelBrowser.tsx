@@ -16,9 +16,10 @@ import {
   type XtreamCreds,
   type XtreamLiveStream,
 } from '@/lib/xtream';
-import { Clock3, Loader2, LogOut, Play, Search, Star, Tv, X } from 'lucide-react';
+import { Clock3, Clapperboard, Loader2, LogOut, Play, Search, Star, Tv, X } from 'lucide-react';
 import { useLocale } from '@/lib/locale';
 import { browserStrings } from '@/lib/browserStrings';
+import { servicesStrings } from '@/lib/servicesStrings';
 import {
   ALL_ID, FAVORITES_ID, PAGE_SIZE, RECENT_ID, readBrowserView, resolveBrowserCategory,
   resolveRecentChannels, writeBrowserView,
@@ -43,11 +44,13 @@ interface ChannelBrowserProps {
   onPlay: (channel: XtreamLiveStream, list: XtreamLiveStream[]) => void;
   onLogout: () => void;
   onNeedKey: () => void;
+  /** Opens YouTube / Twitch / … and the shortcuts to subscription services. */
+  onOpenServices?: () => void;
   retryToken: number;
   recentIds?: number[];
 }
 
-export default function ChannelBrowser({ creds, onPlay, onLogout, onNeedKey, retryToken, recentIds = [] }: ChannelBrowserProps) {
+export default function ChannelBrowser({ creds, onPlay, onLogout, onNeedKey, onOpenServices, retryToken, recentIds = [] }: ChannelBrowserProps) {
   const { locale } = useLocale();
   const t = browserStrings[locale];
   const direction = locale === 'en' ? 'ltr' : 'rtl';
@@ -283,6 +286,11 @@ export default function ChannelBrowser({ creds, onPlay, onLogout, onNeedKey, ret
           <Button onClick={onLogout} className="h-16 min-w-56 bg-zinc-800 text-xl hover:bg-zinc-700">
             <LogOut className="me-2 size-6" /> {t.backToLogin}
           </Button>
+          {onOpenServices && (
+            <Button onClick={onOpenServices} className="h-16 min-w-56 bg-zinc-800 text-xl hover:bg-zinc-700">
+              <Clapperboard className="me-2 size-6" /> {servicesStrings[locale].services}
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -295,6 +303,12 @@ export default function ChannelBrowser({ creds, onPlay, onLogout, onNeedKey, ret
         <Tv className="size-8 shrink-0 text-red-500" />
         <h1 className="text-2xl font-bold tracking-tight">Tesla IPTV</h1>
         <LanguageSelect />
+        {onOpenServices && (
+          <button onClick={onOpenServices}
+            className="flex h-16 shrink-0 items-center gap-2 rounded-xl bg-red-600 px-5 text-xl font-semibold text-white hover:bg-red-500">
+            <Clapperboard aria-hidden="true" className="size-6" /> {servicesStrings[locale].services}
+          </button>
+        )}
         <span className="hidden rounded-full bg-zinc-800 px-3 py-1.5 text-base tabular-nums text-zinc-300 xl:inline">
           {filtered.length.toLocaleString(locale)} / {streams.length.toLocaleString(locale)}
         </span>
