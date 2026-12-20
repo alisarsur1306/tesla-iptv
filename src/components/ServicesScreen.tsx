@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, Info, Loader2, Play, Search, X } from 'lucide-react';
 import LanguageSelect from '@/components/LanguageSelect';
 import ServicePlayer from '@/components/ServicePlayer';
+import YouTubeHome from '@/components/YouTubeHome';
 import { Input } from '@/components/ui/input';
 import { useLocale } from '@/lib/locale';
 import { servicesStrings } from '@/lib/servicesStrings';
 import {
-  EMBED_SERVICES, SHORTCUTS, browserRegion, embedUrl, parseVideoLink, readRecentVideos, rememberVideo, watchPageUrl,
+  EMBED_SERVICES, SHORTCUTS, embedUrl, parseVideoLink, readRecentVideos, rememberVideo, watchPageUrl,
   type EmbedService, type VideoItem,
 } from '@/lib/streaming';
-import { dailymotionList, youtubeList, VideoSearchError, type ListedVideo, type SearchFailure } from '@/lib/videoSearch';
+import { dailymotionList, VideoSearchError, type ListedVideo, type SearchFailure } from '@/lib/videoSearch';
 import { decodeEntities } from '@/lib/text';
 import { requestJson } from '@/lib/request';
 import { withKey } from '@/lib/xtream';
@@ -24,10 +25,10 @@ function initialService(): EmbedService {
   return 'youtube';
 }
 
-type Status = { state: 'idle' } | { state: 'loading' } | { state: 'ready'; items: ListedVideo[]; heading: 'popular' | 'trending' | 'results' }
+type Status = { state: 'idle' } | { state: 'loading' } | { state: 'ready'; items: ListedVideo[]; heading: 'trending' | 'results' }
   | { state: 'error'; reason: SearchFailure | 'badLink' };
 
-export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => void; onNeedKey: () => void }) {
+export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => void; onNeedKey?: () => void }) {
   const { locale } = useLocale();
   const t = servicesStrings[locale];
   const direction = locale === 'en' ? 'ltr' : 'rtl';
@@ -53,31 +54,26 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
     return () => controller.abort();
   }, []);
 
-  // Search (or the default list) for the chosen service. Twitch and Vimeo have no keyless
-  // search, so they only take a link or, for Twitch, a channel name.
+  // Search (or trending) for Dailymotion, whose public API needs no key. YouTube, Twitch and Vimeo
+  // take a pasted link (Twitch also a channel name); YouTube's home page is a shortcut below.
   useEffect(() => {
-    if (service === 'twitch' || service === 'vimeo') return;
+    if (service !== 'dailymotion') return;
     const key = `${service}|${submitted}|${locale}`;
     const controller = new AbortController();
-    const request = service === 'youtube'
-      ? youtubeList(submitted, { region: browserRegion(), lang: locale, signal: controller.signal })
-      : dailymotionList(submitted, { signal: controller.signal });
-    request
+    dailymotionList(submitted, { signal: controller.signal })
       .then(items => {
         if (controller.signal.aborted) return;
-        setResult({ key, status: { state: 'ready', items, heading: submitted ? 'results' : service === 'youtube' ? 'popular' : 'trending' } });
+        setResult({ key, status: { state: 'ready', items, heading: submitted ? 'results' : 'trending' } });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        const reason = error instanceof VideoSearchError ? error.reason : 'failed';
-        if (reason === 'needKey') onNeedKey();
-        setResult({ key, status: { state: 'error', reason } });
+        setResult({ key, status: { state: 'error', reason: error instanceof VideoSearchError ? error.reason : 'failed' } });
       });
     return () => controller.abort();
-  }, [service, submitted, locale, onNeedKey]);
+  }, [service, submitted, locale]);
 
   const status: Status = linkError ? { state: 'error', reason: 'badLink' }
-    : service === 'twitch' || service === 'vimeo' ? { state: 'idle' }
+    : service !== 'dailymotion' ? { state: 'idle' }
       : result?.key === `${service}|${submitted}|${locale}` ? result.status : { state: 'loading' };
 
   function chooseService(next: EmbedService) {
@@ -90,7 +86,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
 
   function play(video: VideoItem) {
     setRecent(prev => rememberVideo(prev, { service: video.service, kind: video.kind, id: video.id, hash: video.hash,
-      title: video.title, channel: video.channel, thumbnail: video.thumbnail }));
+      title: video.title, channel: video.channel, channelId: video.channelId, thumbnail: video.thumbnail }));
     if (!embedUrl(video, { hostname: window.location.hostname, origin: window.location.origin, dailymotionPlayer })) {
       // No in-app player for it on this deployment: open it on the service's own site.
       window.open(watchPageUrl(video), '_blank', 'noopener');
@@ -119,7 +115,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
       play({ service: 'twitch', kind: 'channel', id: text.toLowerCase(), title: text });
       return;
     }
-    if (service === 'vimeo' || service === 'twitch' || /^https?:\/\//i.test(text)) {
+    if (service !== 'dailymotion' || /^https?:\/\//i.test(text)) {
       setLinkError(true);
       return;
     }
@@ -127,9 +123,8 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
   }
 
   const placeholder = { youtube: t.searchYoutube, dailymotion: t.searchDailymotion, twitch: t.searchTwitch, vimeo: t.searchVimeo }[service];
-  const errorText = status.state === 'error' ? {
-    notConfigured: t.ytNotConfigured, dailyLimit: t.dailyLimit, needKey: t.failed, failed: t.failed, badLink: t.badLink,
-  }[status.reason] : '';
+  // Only Dailymotion searches here (YouTube has its own screen), and it only fails one way.
+  const errorText = status.state === 'error' ? (status.reason === 'badLink' ? t.badLink : t.failed) : '';
 
   return (
     <div dir={direction} className="fixed inset-0 z-40 flex flex-col bg-zinc-950 text-zinc-100">
@@ -145,6 +140,32 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <h2 className="mb-2 text-lg font-semibold uppercase tracking-wide text-zinc-400">{t.openThere}</h2>
+        <p className="mb-4 max-w-3xl text-pretty text-base text-zinc-400">{t.openThereNote}</p>
+        <div className="grid grid-cols-2 mb-10 gap-3 sm:grid-cols-4 xl:grid-cols-6">
+          {SHORTCUTS.map(s => s.featured ? (
+            // YouTube's home page (your account, feed, subscriptions). youtube.com can't be framed,
+            // so it opens on its own site; single videos still play here via a pasted link.
+            <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
+              className="col-span-2 flex min-h-24 items-center justify-between gap-3 rounded-xl px-5 py-4 text-white hover:brightness-110"
+              style={{ backgroundColor: s.color }}>
+              <span className="flex flex-col">
+                <span className="text-2xl font-bold">{s.name}</span>
+                <span className="text-base text-white/85">{t.youtubeHome}</span>
+              </span>
+              <ExternalLink aria-hidden="true" className="size-7 shrink-0" />
+              <span className="sr-only">({t.opensNewTab})</span>
+            </a>
+          ) : (
+            <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
+              className="flex min-h-24 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-lg font-semibold hover:bg-zinc-800"
+              style={{ borderInlineStartColor: s.color, borderInlineStartWidth: 6 }}>
+              <span>{s.name}</span>
+              <ExternalLink aria-hidden="true" className="size-5 shrink-0 text-zinc-400" />
+              <span className="sr-only">({t.opensNewTab})</span>
+            </a>
+          ))}
+        </div>
         <h2 className="mb-3 text-lg font-semibold uppercase tracking-wide text-zinc-400">{t.watchHere}</h2>
         <nav aria-label={t.watchHere} className="mb-4 flex flex-wrap gap-3">
           {EMBED_SERVICES.map(s => (
@@ -158,6 +179,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
           ))}
         </nav>
 
+        {service === 'youtube' ? <YouTubeHome onPlay={play} recent={recent} onNeedKey={onNeedKey} /> : <>
         <form className="relative mb-2 max-w-3xl" onSubmit={event => { event.preventDefault(); submit(); }}>
           <Search aria-hidden="true" className="absolute start-4 top-1/2 size-6 -translate-y-1/2 text-zinc-500" />
           <Input ref={inputRef} aria-label={placeholder} placeholder={placeholder} value={query} maxLength={2048}
@@ -196,20 +218,8 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
             <VideoGrid items={recent} onPlay={play} liveLabel={t.live} />
           </section>
         )}
+        </>}
 
-        <h2 className="mb-2 mt-10 text-lg font-semibold uppercase tracking-wide text-zinc-400">{t.openThere}</h2>
-        <p className="mb-4 max-w-3xl text-pretty text-base text-zinc-400">{t.openThereNote}</p>
-        <div className="grid grid-cols-2 gap-3 pb-8 sm:grid-cols-4 xl:grid-cols-8">
-          {SHORTCUTS.map(s => (
-            <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
-              className="flex min-h-20 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-lg font-semibold hover:bg-zinc-800"
-              style={{ borderInlineStartColor: s.color, borderInlineStartWidth: 6 }}>
-              <span>{s.name}</span>
-              <ExternalLink aria-hidden="true" className="size-5 shrink-0 text-zinc-400" />
-              <span className="sr-only">({t.opensNewTab})</span>
-            </a>
-          ))}
-        </div>
       </main>
 
       {playing && <ServicePlayer video={playing} dailymotionPlayer={dailymotionPlayer} onClose={() => setPlaying(null)} />}

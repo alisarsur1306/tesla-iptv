@@ -18,6 +18,8 @@ export interface VideoTarget {
   kind: 'video' | 'channel';
   /** Vimeo unlisted videos carry a privacy hash that the player needs. */
   hash?: string;
+  /** YouTube: the channel, so a card can open its channel page. */
+  channelId?: string;
 }
 
 export interface Shortcut {
@@ -26,6 +28,8 @@ export interface Shortcut {
   url: string;
   /** Tile accent; plain colour, no brand artwork is shipped. */
   color: string;
+  /** Shown first and larger. */
+  featured?: boolean;
 }
 
 export const EMBED_SERVICES: { id: EmbedService; name: string; color: string; site: string }[] = [
@@ -37,6 +41,8 @@ export const EMBED_SERVICES: { id: EmbedService; name: string; color: string; si
 
 // Opened in a new tab on the service's own site. Nothing of theirs is framed or fetched.
 export const SHORTCUTS: Shortcut[] = [
+  // YouTube refuses to be framed (only /embed/ID can), so the home page opens on youtube.com.
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', color: '#dc2626', featured: true },
   { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com/', color: '#b91c1c' },
   { id: 'disney', name: 'Disney+', url: 'https://www.disneyplus.com/', color: '#1e3a8a' },
   { id: 'prime', name: 'Prime Video', url: 'https://www.primevideo.com/', color: '#0369a1' },
@@ -115,11 +121,13 @@ function dm(id: string | null | undefined): VideoTarget | null {
  * The service's own embed URL. `hostname` is the page's host (Twitch requires it as `parent`),
  * `origin` the page origin (YouTube uses it to scope the player API).
  */
-export function embedUrl(target: VideoTarget, page: { hostname: string; origin: string; dailymotionPlayer?: string | null }): string | null {
+export function embedUrl(target: VideoTarget, page: { hostname: string; origin: string; dailymotionPlayer?: string | null; start?: number }): string | null {
   const id = encodeURIComponent(target.id);
   switch (target.service) {
     case 'youtube':
-      return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&origin=${encodeURIComponent(page.origin)}`;
+      // enablejsapi lets the page read the playback position (IFrame API messages) for "continue watching".
+      return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(page.origin)}`
+        + (page.start && page.start >= 5 ? `&start=${Math.floor(page.start)}` : '');
     case 'twitch': {
       const what = target.kind === 'channel' ? `channel=${id}` : `video=v${id}`;
       return `https://player.twitch.tv/?${what}&parent=${encodeURIComponent(page.hostname)}&autoplay=true`;
@@ -179,8 +187,45 @@ export function rememberVideo(previous: VideoItem[], item: VideoItem): VideoItem
   return next;
 }
 
-/** Two-letter region for "popular on YouTube", from the browser language (en-IL → IL). */
+/** Two-letter region for YouTube charts, from the browser language (en-IL → IL), else US. */
 export function browserRegion(language = typeof navigator === 'undefined' ? '' : navigator.language): string {
   const region = language.split(/[-_]/)[1]?.toUpperCase();
   return region && /^[A-Z]{2}$/.test(region) ? region : 'US';
+}
+
+// Where the viewer stopped in each YouTube video, so "Continue watching" resumes there.
+const PROGRESS_KEY = 'tesla-iptv:yt-progress';
+const PROGRESS_MAX = 50;
+
+type ProgressMap = Record<string, { t: number; d: number; at: number }>;
+
+function readProgressMap(): ProgressMap {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as ProgressMap : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Seconds to resume from, or 0 (unknown, too early, or nearly finished). */
+export function resumeAt(id: string): number {
+  const p = readProgressMap()[id];
+  if (!p || !Number.isFinite(p.t) || p.t < 5) return 0;
+  if (Number.isFinite(p.d) && p.d > 0 && p.t > p.d - 15) return 0;
+  return Math.floor(p.t);
+}
+
+/** Fraction watched (0–1) for the progress bar on a card. */
+export function watchedFraction(id: string): number {
+  const p = readProgressMap()[id];
+  return p && p.d > 0 ? Math.min(1, Math.max(0, p.t / p.d)) : 0;
+}
+
+export function saveProgress(id: string, seconds: number, duration: number): void {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !Number.isFinite(seconds) || seconds < 0) return;
+  const map = readProgressMap();
+  map[id] = { t: Math.floor(seconds), d: Number.isFinite(duration) ? Math.floor(duration) : 0, at: Date.now() };
+  const keep = Object.entries(map).sort((a, b) => b[1].at - a[1].at).slice(0, PROGRESS_MAX);
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(Object.fromEntries(keep))); } catch { /* best effort */ }
 }

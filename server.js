@@ -182,7 +182,7 @@ const server = http.createServer((req, res) => {
     handleServicesConfig(req, res);
     return;
   }
-  if (url.pathname === '/api/yt/search' || url.pathname === '/api/yt/popular') {
+  if (url.pathname.startsWith('/api/yt/')) {
     void handleYouTube(req, res);
     return;
   }

@@ -4,7 +4,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable
   const store = new Map();
   return { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
 })() });
-const { parseVideoLink, embedUrl, watchPageUrl, rememberVideo, readRecentVideos, browserRegion } = await import('./streaming.ts');
+const { parseVideoLink, embedUrl, watchPageUrl, rememberVideo, readRecentVideos, browserRegion, saveProgress, resumeAt, watchedFraction } = await import('./streaming.ts');
 const { decodeEntities } = await import('./text.ts');
 
 const page = { hostname: 'tesla-iptv.onrender.com', origin: 'https://tesla-iptv.onrender.com' };
@@ -36,7 +36,9 @@ test('unknown, unsafe or malformed input is rejected', () => {
 
 test('embeds use each service\'s official player URL', () => {
   assert.equal(embedUrl({ service: 'youtube', id: 'dQw4w9WgXcQ', kind: 'video' }, page),
-    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0&origin=https%3A%2F%2Ftesla-iptv.onrender.com');
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=https%3A%2F%2Ftesla-iptv.onrender.com');
+  assert.match(embedUrl({ service: 'youtube', id: 'dQw4w9WgXcQ', kind: 'video' }, { ...page, start: 95.7 }), /&start=95$/);
+  assert.doesNotMatch(embedUrl({ service: 'youtube', id: 'dQw4w9WgXcQ', kind: 'video' }, { ...page, start: 3 }), /start=/);
   assert.equal(embedUrl({ service: 'twitch', id: 'somestreamer', kind: 'channel' }, page),
     'https://player.twitch.tv/?channel=somestreamer&parent=tesla-iptv.onrender.com&autoplay=true');
   assert.equal(embedUrl({ service: 'twitch', id: '123', kind: 'video' }, page), 'https://player.twitch.tv/?video=v123&parent=tesla-iptv.onrender.com&autoplay=true');
@@ -58,8 +60,23 @@ test('recently watched videos dedupe, cap at twelve and survive a reload', () =>
   assert.deepEqual(readRecentVideos(), list);
 });
 
-test('region comes from the browser language, defaulting to US; titles decode entities', () => {
+test('titles decode entities', () => {
+  assert.equal(decodeEntities('Rock &amp; Roll &#39;Live&#39; &lt;b&gt; &#x1F600;'), "Rock & Roll 'Live' <b> 😀");
+});
+
+test('region comes from the browser language, defaulting to US', () => {
   assert.equal(browserRegion('he-IL'), 'IL');
   assert.equal(browserRegion('ar'), 'US');
-  assert.equal(decodeEntities('Rock &amp; Roll &#39;Live&#39; &lt;b&gt; &#x1F600;'), "Rock & Roll 'Live' <b> 😀");
+});
+
+test('continue watching resumes mid-video, but not at the very start or end', () => {
+  saveProgress('aaaaaaaaaaa', 120.4, 600);
+  assert.equal(resumeAt('aaaaaaaaaaa'), 120);
+  assert.equal(watchedFraction('aaaaaaaaaaa'), 120 / 600);
+  saveProgress('bbbbbbbbbbb', 2, 600);
+  assert.equal(resumeAt('bbbbbbbbbbb'), 0);
+  saveProgress('ccccccccccc', 595, 600);
+  assert.equal(resumeAt('ccccccccccc'), 0);
+  saveProgress('not-an-id', 50, 100);
+  assert.equal(resumeAt('not-an-id'), 0);
 });

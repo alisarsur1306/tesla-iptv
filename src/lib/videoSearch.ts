@@ -15,20 +15,25 @@ export class VideoSearchError extends Error {
 
 export interface ListedVideo extends VideoItem {
   live?: boolean;
+  short?: boolean;
 }
 
-/** YouTube search / popular, through our server (it holds the free API key and caches). */
-export async function youtubeList(
-  query: string,
-  { region, lang, signal }: { region: string; lang: string; signal?: AbortSignal },
-): Promise<ListedVideo[]> {
-  const params = new URLSearchParams({ region, lang });
-  const q = query.trim();
-  if (q) params.set('q', q);
-  const path = q ? './api/yt/search' : './api/yt/popular';
+export interface YouTubeChannel {
+  id: string;
+  title: string;
+  thumbnail?: string;
+  description?: string;
+}
+
+export interface YouTubeSection {
+  id: 'trending' | 'music' | 'gaming' | 'sports' | 'news' | 'kids' | 'shorts';
+  items: ListedVideo[];
+}
+
+/** Our server holds the free API key and caches every answer; the browser only asks it. */
+async function youtubeApi<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
   try {
-    const data = await requestJson<{ items?: ListedVideo[] }>(withKey(`${path}?${params}`), { timeoutMs: 15_000, signal });
-    return Array.isArray(data?.items) ? data.items : [];
+    return await requestJson<T>(withKey(`./api/yt/${path}?${new URLSearchParams(params)}`), { timeoutMs: 20_000, signal });
   } catch (error) {
     if (error instanceof HttpError) {
       if (error.status === 503) throw new VideoSearchError('notConfigured');
@@ -38,6 +43,22 @@ export async function youtubeList(
     if (signal?.aborted) throw error;
     throw new VideoSearchError('failed');
   }
+}
+
+export async function youtubeHome(region: string, lang: string, signal?: AbortSignal): Promise<{ sections: YouTubeSection[]; partial: boolean }> {
+  const data = await youtubeApi<{ sections?: YouTubeSection[]; partial?: boolean }>('home', { region, lang }, signal);
+  return { sections: Array.isArray(data?.sections) ? data.sections : [], partial: Boolean(data?.partial) };
+}
+
+export async function youtubeSearch(q: string, region: string, lang: string, signal?: AbortSignal): Promise<{ items: ListedVideo[]; channels: YouTubeChannel[] }> {
+  const data = await youtubeApi<{ items?: ListedVideo[]; channels?: YouTubeChannel[] }>('search', { q, region, lang }, signal);
+  return { items: Array.isArray(data?.items) ? data.items : [], channels: Array.isArray(data?.channels) ? data.channels : [] };
+}
+
+export async function youtubeChannel(id: string, signal?: AbortSignal): Promise<{ channel: YouTubeChannel; items: ListedVideo[] }> {
+  const data = await youtubeApi<{ channel: YouTubeChannel; items?: ListedVideo[] }>('channel', { id }, signal);
+  if (!data?.channel) throw new VideoSearchError('failed');
+  return { channel: data.channel, items: Array.isArray(data.items) ? data.items : [] };
 }
 
 interface DailymotionVideo {
