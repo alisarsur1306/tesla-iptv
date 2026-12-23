@@ -67,6 +67,10 @@ function hlsProxyPlugin(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [inspectAttr(), react(), hlsProxyPlugin()],
+  define: {
+    // Shown on the YouTube check panel, so a photo says which build the car is running.
+    'import.meta.env.VITE_BUILD': JSON.stringify((process.env.RENDER_GIT_COMMIT || 'local').slice(0, 7)),
+  },
   server: {
     port: 3000,
   },

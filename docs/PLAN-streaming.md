@@ -47,7 +47,7 @@ embeds.
 
 ## 2. Shortcuts only (no framing / DRM / no public embed)
 
-**YouTube home page** is first and largest. YouTube only allows its `/embed/VIDEO_ID` player inside
+**YouTube home page** (youtube.com) is the last tile since 2026-12-23 (§9; it was first and largest). YouTube only allows its `/embed/VIDEO_ID` player inside
 other sites; `www.youtube.com` itself refuses to load in a frame, so the home page, feed and
 subscriptions can only open on youtube.com as a shortcut (in a new tab, signed in with the user's
 own account). Single videos still play inside the app from a pasted link.
@@ -129,7 +129,7 @@ What it is: a YouTube screen we built ourselves on the YouTube Data API v3 (our 
 code; nothing copied from any other product). It never frames youtube.com: YouTube only allows
 its `/embed/VIDEO_ID` player inside other sites, and `www.youtube.com` refuses to load in a
 frame, so the real YouTube home page (your account, feed, subscriptions) stays a shortcut that
-opens youtube.com in a new tab. That shortcut is first and largest in "Open on their site".
+opens youtube.com in a new tab (the last tile in "Open on their site" since 2026-12-23, §9).
 
 - Rows: Continue watching (local, with a progress bar), Trending (by country), Music, Gaming,
   Sports, News (`chart=mostPopular` + category), Kids (strict SafeSearch search in the app
@@ -164,3 +164,40 @@ each channel's uploads → a "Subscriptions" row. Until verification it shows di
   see the gear, so we can't emulate it. The app shows the Park note in the header.
 - Not tested: a real car; YouTube's ads/consent behaviour in the car's Chromium build.
 - `npm run check`: lint, 194 tests, build pass.
+
+## 9. YouTube in the parked car (2026-12-23, branch `fix/youtube-parked`)
+
+Goal: a YouTube video starts inside our page in the Tesla browser while parked, and if it does not,
+the screen says why. Still only YouTube's official player: nothing is downloaded, proxied, redrawn
+or covered. The channel player (WebCodecs/canvas) must not be used for YouTube.
+
+**What can stop it.** "Proven" = reproduced on the Mac with a Tesla user agent. Nothing is proven in a car yet.
+
+| Cause | Status | Now |
+|---|---|---|
+| Browser refuses to start with sound | Proven: the player stops at "not started" and the old app showed nothing. Whether the car refuses: guess | Tap to play, then "Start without sound", then "Turn sound on" |
+| Our app ignored the player's messages (errors, refused start) | Proven | Every state and error is read and shown |
+| Error 150 (owner blocks other sites, removed; perhaps a sign-in demand) | Proven for blocked and missing videos (YouTube sends 150 for both). Sign-in demand: guess | Message, retry, other video |
+| Error 153 (no referrer) | Proven when the referrer is removed; `origin` and `widget_referrer` do not replace it. We send it; our server sets no conflicting header. The car removing it: guess | Message, retry |
+| youtube-nocookie.com against youtube.com | Both play and fail alike on the Mac. A difference in the car: guess | Each retry switches; the one that played is remembered |
+| "Confirm you're not a bot" | Guess, not reproduced | youtube.com address on retry; YouTube's own text stays visible |
+| Our "hello" to the player was sent once, on load | Guess for a slow car (worked every time on the Mac) | Repeated until the player answers |
+| Tap not reaching the player, overlay, focus | Not the cause: a touch inside the player starts it, nothing covers it | - |
+| Old browser, missing formats, blocked storage | Guess | Listed on the check panel |
+
+**Staying in the page.** "Open on YouTube" shows only after an error or when the player never
+loads: small, with "This leaves the app". YouTube's own logo, title and "Watch on YouTube" are links
+that its policies forbid removing or disabling (Developer Policies: "you must not remove, obscure,
+alter, or disable any links that appear in YouTube players"), so the iframe is not sandboxed. Tapping the title
+opens a new tab and our page stays open (tested on the Mac). When a video ends the player closes and
+our own "Back to videos / Play again" screen shows.
+
+**YouTube check.** "YouTube not playing? Run the check" plays a test video beside a panel with
+browser and car version, player state, last error, refused start, formats, storage, network and the
+last steps. No page address, key, account or watched video on it.
+
+**Tested** (ego lite, Tesla user agent, touch, 1920×1200 English and 1200×844 Hebrew): refused start →
+tap → plays; refused tap → muted start → sound on; tap inside the player; error 150 and retry on the
+other address; player never loads → retry plays; end → replay; panel fits without scrolling.
+**Not tested:** a real car, a real sign-in/bot demand, YouTube ads (a long ad may show the "not
+moving" line, which says to wait), an old browser version.

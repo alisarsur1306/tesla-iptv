@@ -8,6 +8,8 @@
 //   open their own website, where the user signs in with their own account.
 // See docs/PLAN-streaming.md for the terms behind each choice.
 
+import { YOUTUBE_HOSTS } from './youtubePlayer.ts';
+
 export type EmbedService = 'youtube' | 'twitch' | 'vimeo' | 'dailymotion';
 
 export interface VideoTarget {
@@ -28,8 +30,6 @@ export interface Shortcut {
   url: string;
   /** Tile accent; plain colour, no brand artwork is shipped. */
   color: string;
-  /** Shown first and larger. */
-  featured?: boolean;
 }
 
 export const EMBED_SERVICES: { id: EmbedService; name: string; color: string; site: string }[] = [
@@ -41,8 +41,6 @@ export const EMBED_SERVICES: { id: EmbedService; name: string; color: string; si
 
 // Opened in a new tab on the service's own site. Nothing of theirs is framed or fetched.
 export const SHORTCUTS: Shortcut[] = [
-  // YouTube refuses to be framed (only /embed/ID can), so the home page opens on youtube.com.
-  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', color: '#dc2626', featured: true },
   { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com/', color: '#b91c1c' },
   { id: 'disney', name: 'Disney+', url: 'https://www.disneyplus.com/', color: '#1e3a8a' },
   { id: 'prime', name: 'Prime Video', url: 'https://www.primevideo.com/', color: '#0369a1' },
@@ -51,6 +49,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'shahid', name: 'Shahid', url: 'https://shahid.mbc.net/', color: '#15803d' },
   { id: 'paramount', name: 'Paramount+', url: 'https://www.paramountplus.com/', color: '#1d4ed8' },
   { id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com/', color: '#16a34a' },
+  // YouTube plays inside the app, so its own site (which can't be framed) is the last tile, not
+  // the first: Ali wants to stay in the page (2026-12-23).
+  { id: 'youtube', name: 'youtube.com', url: 'https://www.youtube.com/', color: '#dc2626' },
 ];
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -121,13 +122,15 @@ function dm(id: string | null | undefined): VideoTarget | null {
  * The service's own embed URL. `hostname` is the page's host (Twitch requires it as `parent`),
  * `origin` the page origin (YouTube uses it to scope the player API).
  */
-export function embedUrl(target: VideoTarget, page: { hostname: string; origin: string; dailymotionPlayer?: string | null; start?: number }): string | null {
+export function embedUrl(target: VideoTarget, page: { hostname: string; origin: string; dailymotionPlayer?: string | null; start?: number; youtubeHost?: string }): string | null {
   const id = encodeURIComponent(target.id);
   switch (target.service) {
-    case 'youtube':
-      // enablejsapi lets the page read the playback position (IFrame API messages) for "continue watching".
-      return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(page.origin)}`
+    case 'youtube': {
+      const host = YOUTUBE_HOSTS.find(h => h === page.youtubeHost) ?? YOUTUBE_HOSTS[0];
+      // enablejsapi lets the page follow the player (state, errors, position) and press play in it.
+      return `${host}/embed/${id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(page.origin)}`
         + (page.start && page.start >= 5 ? `&start=${Math.floor(page.start)}` : '');
+    }
     case 'twitch': {
       const what = target.kind === 'channel' ? `channel=${id}` : `video=v${id}`;
       return `https://player.twitch.tv/?${what}&parent=${encodeURIComponent(page.hostname)}&autoplay=true`;
@@ -161,6 +164,9 @@ export interface VideoItem extends VideoTarget {
   channel?: string;
   thumbnail?: string;
 }
+
+/** A video that is known to play in YouTube's player on other sites, for the YouTube check. */
+export const YOUTUBE_TEST_VIDEO: VideoItem = { service: 'youtube', kind: 'video', id: 'aqz-KE-bpKQ', title: 'Big Buck Bunny (test video)' };
 
 const RECENT_KEY = 'tesla-iptv:recent-videos';
 

@@ -4,7 +4,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable
   const store = new Map();
   return { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
 })() });
-const { parseVideoLink, embedUrl, watchPageUrl, rememberVideo, readRecentVideos, browserRegion, saveProgress, resumeAt, watchedFraction } = await import('./streaming.ts');
+const { parseVideoLink, embedUrl, watchPageUrl, rememberVideo, readRecentVideos, browserRegion, saveProgress, resumeAt, watchedFraction, SHORTCUTS } = await import('./streaming.ts');
 const { decodeEntities } = await import('./text.ts');
 
 const page = { hostname: 'tesla-iptv.onrender.com', origin: 'https://tesla-iptv.onrender.com' };
@@ -79,4 +79,15 @@ test('continue watching resumes mid-video, but not at the very start or end', ()
   assert.equal(resumeAt('ccccccccccc'), 0);
   saveProgress('not-an-id', 50, 100);
   assert.equal(resumeAt('not-an-id'), 0);
+});
+
+test('the YouTube player can be loaded from either official address, and no other', () => {
+  const video = { service: 'youtube', id: 'dQw4w9WgXcQ', kind: 'video' };
+  assert.match(embedUrl(video, { ...page, youtubeHost: 'https://www.youtube.com' }), /^https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ\?autoplay=1/);
+  assert.match(embedUrl(video, { ...page, youtubeHost: 'https://evil.example' }), /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+});
+
+test('youtube.com is not the first or biggest thing on the Services screen: it leaves the page', () => {
+  assert.equal(SHORTCUTS.at(-1).id, 'youtube');
+  assert.ok(SHORTCUTS.every(s => !s.featured));
 });

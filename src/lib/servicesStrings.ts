@@ -9,7 +9,6 @@ const en = {
   badLink: 'That link is not one we can play here. Try a YouTube, Twitch, Vimeo or Dailymotion link.',
   twitchHint: 'Type a channel name (for example, a streamer you follow) to watch it live.',
   vimeoHint: 'Paste a link to a Vimeo video. Some owners do not allow playback outside Vimeo.',
-  youtubeHome: 'Your home page and subscriptions',
   live: 'LIVE', openOn: 'Open on ', close: 'Close', opensNewTab: 'opens in a new tab',
 };
 
@@ -26,7 +25,6 @@ export const servicesStrings: Record<'en' | 'he' | 'ar', typeof en> = {
     badLink: 'אי אפשר לנגן את הקישור הזה כאן. נסה קישור של YouTube, Twitch, Vimeo או Dailymotion.',
     twitchHint: 'הקלד שם ערוץ (למשל סטרימר שאתה עוקב אחריו) כדי לצפות בשידור חי.',
     vimeoHint: 'הדבק קישור לסרטון ב-Vimeo. חלק מהבעלים לא מאפשרים צפייה מחוץ ל-Vimeo.',
-    youtubeHome: 'דף הבית והמינויים שלך',
     live: 'חי', openOn: 'פתיחה ב-', close: 'סגירה', opensNewTab: 'נפתח בכרטיסייה חדשה',
   },
   ar: {
@@ -40,7 +38,6 @@ export const servicesStrings: Record<'en' | 'he' | 'ar', typeof en> = {
     badLink: 'لا يمكن تشغيل هذا الرابط هنا. جرّب رابط YouTube أو Twitch أو Vimeo أو Dailymotion.',
     twitchHint: 'اكتب اسم قناة (مثل بثّ تتابعه) لمشاهدته مباشرة.',
     vimeoHint: 'الصق رابط فيديو على Vimeo. بعض المالكين لا يسمحون بالتشغيل خارج Vimeo.',
-    youtubeHome: 'صفحتك الرئيسية واشتراكاتك',
     live: 'مباشر', openOn: 'افتح في ', close: 'إغلاق', opensNewTab: 'يُفتح في علامة تبويب جديدة',
   },
 };

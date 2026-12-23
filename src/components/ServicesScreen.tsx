@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useLocale } from '@/lib/locale';
 import { servicesStrings } from '@/lib/servicesStrings';
 import {
-  EMBED_SERVICES, SHORTCUTS, embedUrl, parseVideoLink, readRecentVideos, rememberVideo, watchPageUrl,
+  EMBED_SERVICES, SHORTCUTS, YOUTUBE_TEST_VIDEO, embedUrl, parseVideoLink, readRecentVideos, rememberVideo, watchPageUrl,
   type EmbedService, type VideoItem,
 } from '@/lib/streaming';
 import { dailymotionList, VideoSearchError, type ListedVideo, type SearchFailure } from '@/lib/videoSearch';
@@ -39,7 +39,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
   // request instead of setting it from an effect.
   const [result, setResult] = useState<{ key: string; status: Status } | null>(null);
   const [linkError, setLinkError] = useState(false);
-  const [playing, setPlaying] = useState<VideoItem | null>(null);
+  const [playing, setPlaying] = useState<{ video: VideoItem; check?: boolean } | null>(null);
   const [recent, setRecent] = useState<VideoItem[]>(readRecentVideos);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dailymotionPlayer, setDailymotionPlayer] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
       window.open(watchPageUrl(video), '_blank', 'noopener');
       return;
     }
-    setPlaying(video);
+    setPlaying({ video });
   }
 
   function submit() {
@@ -143,20 +143,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
         <h2 className="mb-2 text-lg font-semibold uppercase tracking-wide text-zinc-400">{t.openThere}</h2>
         <p className="mb-4 max-w-3xl text-pretty text-base text-zinc-400">{t.openThereNote}</p>
         <div className="grid grid-cols-2 mb-10 gap-3 sm:grid-cols-4 xl:grid-cols-6">
-          {SHORTCUTS.map(s => s.featured ? (
-            // YouTube's home page (your account, feed, subscriptions). youtube.com can't be framed,
-            // so it opens on its own site; single videos still play here via a pasted link.
-            <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
-              className="col-span-2 flex min-h-24 items-center justify-between gap-3 rounded-xl px-5 py-4 text-white hover:brightness-110"
-              style={{ backgroundColor: s.color }}>
-              <span className="flex flex-col">
-                <span className="text-2xl font-bold">{s.name}</span>
-                <span className="text-base text-white/85">{t.youtubeHome}</span>
-              </span>
-              <ExternalLink aria-hidden="true" className="size-7 shrink-0" />
-              <span className="sr-only">({t.opensNewTab})</span>
-            </a>
-          ) : (
+          {SHORTCUTS.map(s => (
             <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"
               className="flex min-h-24 items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-lg font-semibold hover:bg-zinc-800"
               style={{ borderInlineStartColor: s.color, borderInlineStartWidth: 6 }}>
@@ -179,7 +166,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
           ))}
         </nav>
 
-        {service === 'youtube' ? <YouTubeHome onPlay={play} recent={recent} onNeedKey={onNeedKey} /> : <>
+        {service === 'youtube' ? <YouTubeHome onPlay={play} recent={recent} onNeedKey={onNeedKey} onCheck={() => setPlaying({ video: YOUTUBE_TEST_VIDEO, check: true })} /> : <>
         <form className="relative mb-2 max-w-3xl" onSubmit={event => { event.preventDefault(); submit(); }}>
           <Search aria-hidden="true" className="absolute start-4 top-1/2 size-6 -translate-y-1/2 text-zinc-500" />
           <Input ref={inputRef} aria-label={placeholder} placeholder={placeholder} value={query} maxLength={2048}
@@ -222,7 +209,7 @@ export default function ServicesScreen({ onBack, onNeedKey }: { onBack: () => vo
 
       </main>
 
-      {playing && <ServicePlayer video={playing} dailymotionPlayer={dailymotionPlayer} onClose={() => setPlaying(null)} />}
+      {playing && <ServicePlayer video={playing.video} check={playing.check} dailymotionPlayer={dailymotionPlayer} onClose={() => setPlaying(null)} />}
     </div>
   );
 }

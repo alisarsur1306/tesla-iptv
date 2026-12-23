@@ -1,52 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
-import { EMBED_SERVICES, embedUrl, resumeAt, saveProgress, watchPageUrl, type VideoItem } from '@/lib/streaming';
+import YouTubePlayer from '@/components/YouTubePlayer';
+import { EMBED_SERVICES, embedUrl, watchPageUrl, type VideoItem } from '@/lib/streaming';
 import { servicesStrings } from '@/lib/servicesStrings';
 import { useLocale } from '@/lib/locale';
 import { decodeEntities } from '@/lib/text';
 
-// The service's own embedded player, full screen. Nothing is drawn over the player itself
-// (YouTube's policies forbid overlays on, or changes to, its player); our controls sit in a bar
-// above it. Ads, captions, quality and fullscreen are the service's own.
-export default function ServicePlayer({ video, dailymotionPlayer = null, onClose }: { video: VideoItem; dailymotionPlayer?: string | null; onClose: () => void }) {
+interface Props { video: VideoItem; dailymotionPlayer?: string | null; check?: boolean; onClose: () => void }
+
+export default function ServicePlayer({ check, ...props }: Props) {
+  return props.video.service === 'youtube'
+    ? <YouTubePlayer video={props.video} check={check} onClose={props.onClose} />
+    : <EmbedPlayer {...props} />;
+}
+
+// The service's own embedded player, full screen. Nothing is drawn over the player itself; our
+// controls sit in a bar above it. Ads, captions, quality and fullscreen are the service's own.
+function EmbedPlayer({ video, dailymotionPlayer = null, onClose }: Omit<Props, 'check'>) {
   const { locale } = useLocale();
   const t = servicesStrings[locale];
   const closeRef = useRef<HTMLButtonElement>(null);
   const service = EMBED_SERVICES.find(s => s.id === video.service);
-  const isYouTube = video.service === 'youtube';
-  // Fixed when the player opens, so saving progress doesn't reload the iframe.
-  const [start] = useState(() => (isYouTube ? resumeAt(video.id) : 0));
-  const src = embedUrl(video, { hostname: window.location.hostname, origin: window.location.origin, dailymotionPlayer, start }) ?? 'about:blank';
-  const frameRef = useRef<HTMLIFrameElement>(null);
-
-  // YouTube IFrame API messages: ask the player to report its state, remember the position.
-  useEffect(() => {
-    if (!isYouTube) return;
-    let last = 0;
-    let latest: { t: number; d: number } | null = null;
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== 'https://www.youtube-nocookie.com' || event.source !== frameRef.current?.contentWindow) return;
-      let data: { event?: string; info?: { currentTime?: number; duration?: number } };
-      try { data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch { return; }
-      const info = data?.event === 'infoDelivery' ? data.info : undefined;
-      if (!info || typeof info.currentTime !== 'number') return;
-      latest = { t: info.currentTime, d: typeof info.duration === 'number' ? info.duration : latest?.d ?? 0 };
-      if (Date.now() - last > 5000) {
-        last = Date.now();
-        saveProgress(video.id, latest.t, latest.d);
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => {
-      window.removeEventListener('message', onMessage);
-      if (latest) saveProgress(video.id, latest.t, latest.d);
-    };
-  }, [isYouTube, video.id]);
-
-  function listen() {
-    if (!isYouTube) return;
-    frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'tesla-iptv', channel: 'widget' }), 'https://www.youtube-nocookie.com');
-  }
+  const src = embedUrl(video, { hostname: window.location.hostname, origin: window.location.origin, dailymotionPlayer }) ?? 'about:blank';
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -72,15 +47,12 @@ export default function ServicePlayer({ video, dailymotionPlayer = null, onClose
         </a>
       </div>
       <iframe
-        ref={frameRef}
-        onLoad={listen}
         key={src}
         src={src}
         title={`${service?.name}: ${decodeEntities(video.title)}`}
         className="min-h-0 w-full flex-1 border-0 bg-black"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
-        // YouTube embeds need the referrer to identify the embedding site.
         referrerPolicy="strict-origin-when-cross-origin"
       />
     </div>

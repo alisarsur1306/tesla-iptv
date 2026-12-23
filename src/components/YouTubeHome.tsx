@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, Loader2, Play, Search, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Loader2, Play, Search, Stethoscope, UserRound, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useLocale } from '@/lib/locale';
+import { youtubePlayerStrings } from '@/lib/youtubePlayerStrings';
 import { youtubeStrings } from '@/lib/youtubeStrings';
 import { browserRegion, parseVideoLink, watchedFraction, type VideoItem } from '@/lib/streaming';
 import {
@@ -40,10 +41,11 @@ function viewKey(view: View, region: string, locale: string) {
   return view.kind === 'home' ? `home|${region}|${locale}` : view.kind === 'search' ? `search|${region}|${locale}|${view.q}` : `channel|${view.id}`;
 }
 
-export default function YouTubeHome({ onPlay, recent, onNeedKey }: {
+export default function YouTubeHome({ onPlay, recent, onNeedKey, onCheck }: {
   onPlay: (video: VideoItem) => void;
   recent: VideoItem[];
   onNeedKey?: () => void;
+  onCheck: () => void;
 }) {
   const { locale } = useLocale();
   const t = youtubeStrings[locale];
@@ -153,6 +155,9 @@ export default function YouTubeHome({ onPlay, recent, onNeedKey }: {
           </span>
         </button>
       </div>
+      <button onClick={onCheck} className="flex h-14 items-center gap-2 self-start rounded-xl border border-zinc-700 px-4 text-lg text-zinc-300 hover:bg-zinc-800 active:bg-zinc-800">
+        <Stethoscope aria-hidden="true" className="size-5" /> {youtubePlayerStrings[locale].runCheck}
+      </button>
       {badLink && <p role="alert" className="text-xl text-amber-400">{t.badLink}</p>}
 
       {view.kind === 'home' && continueItems.length > 0 && (
